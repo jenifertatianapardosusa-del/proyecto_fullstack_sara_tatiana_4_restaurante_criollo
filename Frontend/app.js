@@ -1,5 +1,5 @@
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = "https://proyecto-fullstack-sara-tatiana-4.onrender.com";
 
 // ==========================================
 // 1. REFERENCIAS A LOS ELEMENTOS DEL HTML
