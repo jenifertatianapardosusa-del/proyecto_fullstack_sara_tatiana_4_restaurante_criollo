@@ -8,6 +8,7 @@
     <meta name="description" content="Descubre Cuchara Rebelde, un restaurante donde la tradición y el auténtico sabor criollo se encuentran.">
 
     <link rel="stylesheet" href="css/inicio.css">
+    <link rel="stylesheet" href="css/serviciosAliados.css"
 </head>
 
 <body>
@@ -28,6 +29,7 @@
                 <a href="index.html" class="activo">Inicio</a>
                 <a href="menu.html">Menú</a>
                 <a href="nuevo_plato.html">Nuevo plato</a>
+                <a href="#seccion-aliados" class="nav-link">Servicios Aliados</a> 
             </nav>
 
         </div>
@@ -259,6 +261,30 @@
         </section>
 
     </main>
+
+    <!-- ========================================================= --> 
+<!-- SECCIÓN DE INTEROPERABILIDAD: CONSUMO DE API EXTERNA      --> 
+<!-- ========================================================= --> 
+<section id="seccion-aliados" class="seccion-externa"> 
+    <div class="encabezado-aliados"> 
+        <div> 
+            <span class="badge-externo">API Externa Conectada</span> 
+            <h2>Servicios Recomendados (Empresa Aliada)</h2> 
+            <p>Información sincronizada en tiempo real desde el servidor público de nuestro aliado comercial.</p> 
+        </div> 
+        <button id="btn-recargar-aliados" class="btn-secundario" type="button"> 
+            Actualizar Aliados 
+        </button> 
+    </div> 
+ 
+    <!-- Indicador de carga independiente para el servidor externo --> 
+    <div id="estado-aliados" class="mensaje-estado"> 
+        Conectando con el servidor externo del aliado... 
+    </div> 
+ 
+    <!-- Cuadrícula donde JavaScript renderizará las tarjetas externas --> 
+    <div id="contenedor-aliados" class="grid-tarjetas"></div> 
+</section> 
 
 
     <!-- FOOTER -->

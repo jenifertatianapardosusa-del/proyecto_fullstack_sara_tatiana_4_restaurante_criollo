@@ -1,5 +1,9 @@
-
 const API_URL = "https://proyecto-fullstack-sara-tatiana-4.onrender.com";
+
+// ======= URL API AFILIADO =============
+
+const API_ALIADO_URL = "https://proyecto-web-panaderia.onrender.com/pedidos";
+
 
 // ==========================================
 // 1. REFERENCIAS A LOS ELEMENTOS DEL HTML
@@ -585,3 +589,88 @@ if (lista) {
 if (form) {
     cargarPlatoParaEditar();
 }
+
+// ========================================================================= 
+// CONSUMO DE API EXTERNA (INTEROPERABILIDAD ENTRE SERVICIOS) 
+// ========================================================================= 
+async function cargarServiciosAliados() { 
+    const contenedorAliados = document.getElementById("contenedor-aliados"); 
+    const estadoAliados = document.getElementById("estado-aliados"); 
+ 
+    if (!contenedorAliados || !estadoAliados) return; 
+ 
+    estadoAliados.style.display = "block"; 
+    estadoAliados.textContent = "Consultando catálogo en vivo del servidor aliado..."; 
+    contenedorAliados.innerHTML = ""; 
+ 
+    try { 
+        // Petición HTTP GET al servidor externo en Render 
+        const respuesta = await fetch(API_ALIADO_URL); 
+ 
+        // Validar que el servidor externo responda con código 200 OK 
+        if (!respuesta.ok) { 
+            throw new Error(`El servidor aliado respondió con estado HTTP ${respuesta.status}`); 
+        } 
+ 
+        const datosExternos = await respuesta.json(); 
+ 
+        // Validar si el aliado aún no tiene registros cargados 
+        if (!Array.isArray(datosExternos) || datosExternos.length === 0) { 
+            estadoAliados.textContent = "El servicio aliado está en línea, pero aún no tiene registros publicados."; 
+            return; 
+        } 
+ 
+        // Ocultar mensaje de carga si la respuesta fue exitosa 
+        estadoAliados.style.display = "none"; 
+ 
+        const muestraAliados = datosExternos; 
+ 
+        muestraAliados.forEach((item) => { 
+            // Llaves devueltas por el Swagger del servicio aliado
+            const producto = item.producto || "Servicio Aliado";
+            const cliente = item.cliente || "Cliente no informado";
+            const valor = item.precio ?? "";
+            const entregada = item.entregado;
+            const fecha = item.fecha_creacion || "";
+            const imagen = item.imagen_url?.trim() || "https://via.placeholder.com/300x180?text=Servicio+Aliado";
+ 
+            const tarjeta = document.createElement("article"); 
+            tarjeta.className = "card tarjeta-aliada"; 
+            tarjeta.innerHTML = ` 
+                <span class="etiqueta-origen">Aliado Externo</span> 
+                <img src="${imagen}" alt="${producto}" class="card-img" 
+                     onerror="this.src='https://via.placeholder.com/300x180?text=Sin+Imagen'"> 
+                <div class="card-body"> 
+                    <h3>${producto}</h3> 
+                    <p><strong>Cliente:</strong> ${cliente}</p> 
+                    ${fecha ? `<p><strong>Fecha:</strong> ${fecha}</p>` : ""} 
+                    ${entregada !== undefined ? `<p><strong>Entregada:</strong> ${entregada ? "Sí" : "No"}</p>` : ""} 
+                    ${valor ? `<p class="precio"><strong>Valor:</strong> $${valor}</p>` : ""} 
+                </div> 
+            `; 
+            contenedorAliados.appendChild(tarjeta); 
+        }); 
+ 
+    } catch (error) { 
+        // Aislamiento de fallos: Si el servidor externo falla, la app propia NO se rompe 
+        console.error("Error de interoperabilidad con API aliada:", error); 
+        estadoAliados.style.display = "block"; 
+        estadoAliados.innerHTML = ` 
+            No fue posible cargar los servicios aliados en este momento  
+            (el servidor externo puede estar iniciando).  
+            <br><small>Detalle técnico: ${error.message}</small> 
+        `; 
+    } 
+} 
+
+document.addEventListener("DOMContentLoaded", () => {
+    if (lista) cargarPlatos();
+    if (form) cargarPlatoParaEditar();
+
+    cargarServiciosAliados();
+
+    const btnRecargarAliados = document.getElementById("btn-recargar-aliados");
+    if (btnRecargarAliados) {
+        btnRecargarAliados.addEventListener("click", cargarServiciosAliados);
+    }
+});
