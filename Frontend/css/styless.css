@@ -581,16 +581,10 @@ input[type="checkbox"] {
 ========================================= */
 
 .plato-imagen {
-    width: 180px;
-    height: 140px;
-
+    width: 100%;
+    height: 180px;
     object-fit: cover;
-    object-position: center;
-
-    display: block;
-
     border-radius: 10px;
-    border: 1px solid var(--borde);
 }
 
 /* Imagen alternativa cuando no hay una URL válida */
