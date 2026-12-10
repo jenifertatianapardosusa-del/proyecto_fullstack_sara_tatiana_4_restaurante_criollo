@@ -5,13 +5,6 @@ const ALLIED_API_URL =
     "https://proyecto-web-panaderia.onrender.com/pedidos";
 const ADMIN_PASSWORD = "admin2026";
 
-const API_URL = "https://proyecto-fullstack-sara-tatiana-4.onrender.com";
-
-// ======= URL API AFILIADO =============
-
-const API_ALIADO_URL = "https://proyecto-web-panaderia.onrender.com/pedidos";
-
-
 // ==========================================
 // 1. REFERENCIAS A LOS ELEMENTOS DEL HTML
 // ==========================================
@@ -389,70 +382,103 @@ if (inputCantidad) inputCantidad.addEventListener("input", actualizarTotalPedido
 if (filtroCategoria) filtroCategoria.addEventListener("change", renderizar);
 
 async function cargarServiciosAliados() {
-    const estado = document.getElementById("estado-aliado");
-    const listado = document.getElementById("lista-aliados");
+    const listadoModerno = document.getElementById("contenedor-aliados");
+    const estadoModerno = document.getElementById("estado-aliados");
+    const listado = listadoModerno || document.getElementById("lista-aliados");
+    const estado = estadoModerno || document.getElementById("estado-aliado");
     if (!estado || !listado) return;
-    if (ALLIED_API_URL.includes("REEMPLAZAR-URL")) {
-        estado.textContent =
-            "Configura en app.js la URL Render y el endpoint real que proporcione el grupo 14.";
-        return;
-    }
+
+    estado.textContent = "Consultando los productos del aliado...";
     try {
         const response = await solicitar(ALLIED_API_URL);
         const servicios = Array.isArray(response)
             ? response
-            : response.pedidos || response.entregas_domicilio || response.data || [];
+            : response && typeof response === "object"
+                ? [response.pedidos, response.entregas_domicilio, response.data]
+                    .find(Array.isArray) || []
+                : [];
         listado.replaceChildren();
-        servicios.slice(0, 3).forEach(servicio => {
-            const item = document.createElement("li");
-            item.className = "tarjeta-aliado";
+        const productos = listadoModerno ? servicios : servicios.slice(0, 3);
 
-            if (servicio.imagen_url) {
+        productos.forEach(servicio => {
+            const moderno = Boolean(listadoModerno);
+            const item = document.createElement(moderno ? "article" : "li");
+            item.className = moderno ? "card tarjeta-aliada" : "tarjeta-aliado";
+
+            const imagenUrl = typeof servicio.imagen_url === "string"
+                ? servicio.imagen_url.trim()
+                : "";
+            if (imagenUrl) {
                 const imagen = document.createElement("img");
-                imagen.className = "aliado-imagen";
-                imagen.src = new URL(servicio.imagen_url, ALLIED_API_URL).href;
+                imagen.className = moderno ? "card-img" : "aliado-imagen";
+                imagen.src = new URL(imagenUrl, ALLIED_API_URL).href;
                 imagen.alt = servicio.producto || "Producto de la panadería aliada";
                 imagen.loading = "lazy";
                 imagen.addEventListener("error", () => {
                     const placeholder = document.createElement("div");
-                    placeholder.className = "aliado-imagen-fallback";
+                    placeholder.className = moderno
+                        ? "card-img aliado-imagen-fallback"
+                        : "aliado-imagen-fallback";
                     placeholder.textContent = "Imagen no disponible";
                     imagen.replaceWith(placeholder);
                 }, { once: true });
                 item.append(imagen);
             } else {
                 const placeholder = document.createElement("div");
-                placeholder.className = "aliado-imagen-fallback";
+                placeholder.className = moderno
+                    ? "card-img aliado-imagen-fallback"
+                    : "aliado-imagen-fallback";
                 placeholder.textContent = "Imagen no disponible";
                 item.append(placeholder);
             }
 
             const detalles = document.createElement("div");
-            detalles.className = "tarjeta-aliado-info";
+            detalles.className = moderno ? "card-body" : "tarjeta-aliado-info";
             const nombre = document.createElement("h3");
             nombre.textContent = servicio.producto || "Producto de panadería";
             detalles.append(nombre);
+
+            if (moderno && servicio.cliente) {
+                const cliente = document.createElement("p");
+                cliente.textContent = `Cliente: ${servicio.cliente}`;
+                detalles.append(cliente);
+            }
+
+            if (moderno && servicio.fecha_creacion) {
+                const fecha = document.createElement("p");
+                fecha.textContent = `Fecha: ${servicio.fecha_creacion}`;
+                detalles.append(fecha);
+            }
+
             if (servicio.precio !== undefined) {
                 const precio = document.createElement("p");
-                precio.textContent = `Precio: ${formatoCOP(Number(servicio.precio))}`;
+                precio.className = moderno ? "precio" : "";
+                const valor = Number(servicio.precio);
+                precio.textContent = `Precio: ${
+                    Number.isFinite(valor) ? formatoCOP(valor) : servicio.precio
+                }`;
                 detalles.append(precio);
             }
             if (servicio.entregado !== undefined) {
                 const entregado = servicio.entregado === true ||
                     servicio.entregado === "true";
                 const estadoPedido = document.createElement("p");
-                estadoPedido.textContent = entregado ? "Entregado" : "Pendiente";
+                estadoPedido.textContent = moderno
+                    ? `Entregada: ${entregado ? "Sí" : "No"}`
+                    : entregado ? "Entregado" : "Pendiente";
                 detalles.append(estadoPedido);
             }
             item.append(detalles);
             listado.append(item);
         });
+
         estado.textContent = servicios.length
-            ? `Servicios recibidos: ${Math.min(servicios.length, 3)} mostrados.`
+            ? `Productos recibidos: ${productos.length} mostrados.`
             : "La API aliada no devolvió registros.";
     } catch (error) {
         console.error("Error al consultar API aliada:", error);
-        estado.textContent = `No fue posible cargar los servicios del aliado: ${error.message}`;
+        estado.textContent =
+            `No fue posible cargar los productos del aliado: ${error.message}`;
     }
 }
 
@@ -547,7 +573,7 @@ cargarServiciosAliados();
 // ========================================================================= 
 // CONSUMO DE API EXTERNA (INTEROPERABILIDAD ENTRE SERVICIOS) 
 // ========================================================================= 
-async function cargarServiciosAliados() { 
+async function cargarServiciosAliadosIndex() {
     const contenedorAliados = document.getElementById("contenedor-aliados"); 
     const estadoAliados = document.getElementById("estado-aliados"); 
  
@@ -559,7 +585,7 @@ async function cargarServiciosAliados() {
  
     try { 
         // Petición HTTP GET al servidor externo en Render 
-        const respuesta = await fetch(API_ALIADO_URL); 
+        const respuesta = await fetch(ALLIED_API_URL);
  
         // Validar que el servidor externo responda con código 200 OK 
         if (!respuesta.ok) { 
@@ -618,11 +644,6 @@ async function cargarServiciosAliados() {
 } 
 
 document.addEventListener("DOMContentLoaded", () => {
-    if (lista) cargarPlatos();
-    if (form) cargarPlatoParaEditar();
-
-    cargarServiciosAliados();
-
     const btnRecargarAliados = document.getElementById("btn-recargar-aliados");
     if (btnRecargarAliados) {
         btnRecargarAliados.addEventListener("click", cargarServiciosAliados);
