@@ -21,7 +21,8 @@
         <nav class="nav-links">
             <a href="index.html">Inicio</a>
             <a href="menu.html" class="activo">Menú</a>
-            <a href="nuevo_plato.html">Nuevo plato</a>
+            <button id="btn-modo-gestion" class="nav-admin" type="button">Modo Gestión / Admin</button>
+            <button id="btn-cerrar-gestion" class="nav-admin" type="button" hidden>Cerrar Modo Gestión</button>
         </nav>
 
     </div>
@@ -30,14 +31,14 @@
     <div class="container">
 
         <!-- Formulario de creación / edición -->
-        <section class="card form-card">
+        <section id="panel-admin" class="card form-card" hidden>
             <h2 id="titulo-form"><i class="fa-solid fa-plus-circle"></i> Nuevo plato</h2>
 
             <form id="form-plato">
                 <div class="form-group">
                     <label for="nombre_plato">Nombre del plato <span class="required">*</span></label>
                     <input type="text" id="nombre_plato" placeholder="Ej. Cocido Boyacense"
-                           required minlength="3" maxlength="150">
+                           required minlength="2" maxlength="150">
                 </div>
 
                 <div class="form-group">
@@ -62,6 +63,7 @@
                 <input
                    type="url"
                    id="imagen_url"
+                  required
                   placeholder="https://ejemplo.com/imagen.jpg"
                 >
 
@@ -72,6 +74,7 @@
                       alt="Vista previa del plato"
                       style="width: 180px; height: 180px; object-fit: cover; border-radius: 10px;"
                     >
+                   <p id="error-vista-previa" class="mensaje error" hidden></p>
                 </div>
                 </div>
 

@@ -1,55 +1,45 @@
+const API_URL =
+    new URLSearchParams(window.location.search).get("api") ||
+    "https://proyecto-fullstack-sara-tatiana-4.onrender.com";
+const ALLIED_API_URL =
+    "https://proyecto-web-panaderia.onrender.com/pedidos";
+const ADMIN_PASSWORD = "admin2026";
 
-const API_URL = "https://proyecto-fullstack-sara-tatiana-4.onrender.com";
-
-// ==========================================
-// 1. REFERENCIAS A LOS ELEMENTOS DEL HTML
-// ==========================================
-
-// Formulario
 const form = document.getElementById("form-plato");
 const inputNombre = document.getElementById("nombre_plato");
 const inputCategoria = document.getElementById("categoria");
 const inputPrecio = document.getElementById("precio");
 const inputDisponible = document.getElementById("disponible_hoy");
 const inputImagen = document.getElementById("imagen_url");
-
 const btnGuardar = document.getElementById("btn-guardar");
 const btnCancelar = document.getElementById("btn-cancelar");
 const tituloForm = document.getElementById("titulo-form");
 const mensaje = document.getElementById("mensaje");
-
-// Vista previa
-const vistaPrevia = document.getElementById("vista-previa");
-const vistaPreviaContenedor = document.getElementById(
-    "vista-previa-contenedor"
-);
-
-// Elementos de la página del menú
 const lista = document.getElementById("lista-platos");
 const estadoLista = document.getElementById("estado-lista");
-const filtro = document.getElementById("filtro-categoria");
-
-// ==========================================
-// 2. VARIABLES
-// ==========================================
+const filtroCategoria = document.getElementById("filtro-categoria");
+const panelAdmin = document.getElementById("panel-admin");
+const btnModoGestion = document.getElementById("btn-modo-gestion");
+const btnCerrarGestion = document.getElementById("btn-cerrar-gestion");
+const selectorPlato = document.getElementById("pedido-plato");
+const inputMesa = document.getElementById("pedido-mesa");
+const inputCantidad = document.getElementById("pedido-cantidad");
+const totalPedido = document.getElementById("pedido-total");
+const formPedido = document.getElementById("form-pedido");
+const mensajePedido = document.getElementById("mensaje-pedido");
 
 let platos = [];
 let idEnEdicion = null;
+let filtroEstado = "todos";
+let modoGestion = false;
 
-// ==========================================
-// 3. FUNCIONES GENERALES
-// ==========================================
-
-// Mostrar mensajes
-function mostrarMensaje(texto, tipo = "error") {
-    if (!mensaje) return;
-
-    mensaje.textContent = texto;
-    mensaje.className = `mensaje ${tipo}`;
-    mensaje.hidden = false;
+function mostrarMensaje(elemento, texto, tipo = "error") {
+    if (!elemento) return;
+    elemento.textContent = texto;
+    elemento.className = `mensaje ${tipo}`;
+    elemento.hidden = false;
 }
 
-// Formatear precios en pesos colombianos
 function formatoCOP(valor) {
     return new Intl.NumberFormat("es-CO", {
         style: "currency",
@@ -58,530 +48,486 @@ function formatoCOP(valor) {
     }).format(valor);
 }
 
-// Obtener mensajes de error de la API
-async function leerError(response) {
-    try {
-        const error = await response.json();
-        return error.detail || "Ocurrió un error en la solicitud.";
-    } catch {
-        return "No fue posible procesar la solicitud.";
+async function solicitar(url, options = {}) {
+    const response = await fetch(url, options);
+    if (!response.ok) {
+        let detail = `La solicitud falló (HTTP ${response.status}).`;
+        try {
+            const body = await response.json();
+            detail = body.detail || detail;
+        } catch {
+            // Conserva el mensaje HTTP cuando la respuesta no es JSON.
+        }
+        throw new Error(detail);
     }
+    return response.status === 204 ? null : response.json();
 }
 
-// Obtener el identificador del plato
 function obtenerId(plato) {
     return plato.id || plato._id;
 }
 
-// ==========================================
-// 4. VISTA PREVIA DE LA IMAGEN
-// ==========================================
+function mostrarImagenNoDisponible(imagen) {
+    const placeholder = document.createElement("div");
+    placeholder.className = "plato-imagen-fallback";
+    placeholder.textContent = "Imagen no disponible";
+    imagen.replaceWith(placeholder);
+}
 
-if (inputImagen && vistaPrevia && vistaPreviaContenedor) {
+function renderizar() {
+    if (!lista) return;
+    lista.replaceChildren();
 
-    inputImagen.addEventListener("input", () => {
-        const url = inputImagen.value.trim();
+    const visibles = platos.filter(plato => {
+        const estadoCoincide =
+            filtroEstado === "todos" ||
+            (filtroEstado === "disponibles" && plato.disponible_hoy) ||
+            (filtroEstado === "agotados" && !plato.disponible_hoy);
+        const categoria = filtroCategoria ? filtroCategoria.value : "";
+        const categoriaCoincide = !categoria ||
+            (Array.isArray(plato.categoria) && plato.categoria.includes(categoria));
+        return estadoCoincide && categoriaCoincide;
+    });
 
-        if (url) {
-            vistaPrevia.src = url;
-            vistaPreviaContenedor.hidden = false;
+    if (estadoLista) {
+        estadoLista.textContent = visibles.length
+            ? ""
+            : "No hay platos para mostrar con este filtro.";
+        estadoLista.hidden = Boolean(visibles.length);
+    }
+
+    visibles.forEach(plato => {
+        const item = document.createElement("li");
+        item.className = "plato-item";
+
+        const imagen = document.createElement("img");
+        imagen.className = "plato-imagen";
+        imagen.alt = plato.nombre_plato || "Imagen del plato";
+        imagen.loading = "lazy";
+        if (plato.imagen_url) {
+            imagen.src = plato.imagen_url;
+            imagen.addEventListener("error", () => {
+                mostrarImagenNoDisponible(imagen);
+            }, { once: true });
         } else {
-            vistaPrevia.removeAttribute("src");
-            vistaPreviaContenedor.hidden = true;
+            mostrarImagenNoDisponible(imagen);
         }
-    });
 
-    // Si la imagen no carga, ocultar la vista previa
-    vistaPrevia.addEventListener("error", () => {
-        vistaPreviaContenedor.hidden = true;
-    });
+        const info = document.createElement("div");
+        info.className = "plato-info";
+        const nombre = document.createElement("h3");
+        nombre.textContent = plato.nombre_plato;
+        const categoria = document.createElement("p");
+        categoria.textContent = `Categoría: ${(plato.categoria || []).join(", ")}`;
+        const precio = document.createElement("p");
+        precio.textContent = `Precio: ${formatoCOP(plato.precio)}`;
+        const estado = document.createElement("span");
+        estado.className = plato.disponible_hoy
+            ? "badge disponible"
+            : "badge no-disponible";
+        estado.textContent = plato.disponible_hoy ? "Disponible" : "No disponible";
+        info.append(nombre, categoria, precio, estado);
+        item.append(imagen, info);
 
-    vistaPrevia.addEventListener("load", () => {
-        vistaPreviaContenedor.hidden = false;
+        if (modoGestion) {
+            const acciones = document.createElement("div");
+            acciones.className = "plato-acciones";
+
+            const editar = document.createElement("button");
+            editar.type = "button";
+            editar.textContent = "Editar";
+            editar.addEventListener("click", () => iniciarEdicion(plato));
+
+            const cambiarEstado = document.createElement("button");
+            cambiarEstado.type = "button";
+            cambiarEstado.textContent = plato.disponible_hoy
+                ? "Marcar no disponible"
+                : "Marcar disponible";
+            cambiarEstado.addEventListener("click", () => cambiarDisponibilidad(plato));
+
+            const eliminar = document.createElement("button");
+            eliminar.type = "button";
+            eliminar.textContent = "Eliminar";
+            eliminar.addEventListener("click", () => eliminarPlato(plato));
+
+            acciones.append(cambiarEstado, editar, eliminar);
+            item.append(acciones);
+        }
+        lista.append(item);
     });
 }
 
-// ==========================================
-// 5. CARGAR PLATOS DESDE LA API
-// ==========================================
-
 async function cargarPlatos() {
-
-    // Solo cargar el listado si estamos en una página
-    // que contiene los elementos necesarios.
     if (!lista) return;
-
     if (estadoLista) {
         estadoLista.textContent = "Cargando menú...";
         estadoLista.hidden = false;
     }
-
     try {
-        const response = await fetch(`${API_URL}/Menu_completo`);
-
-        if (!response.ok) {
-            throw new Error(await leerError(response));
-        }
-
-        platos = await response.json();
-
+        platos = await solicitar(`${API_URL}/Menu_completo`);
         renderizar();
-
+        cargarOpcionesPlatos();
     } catch (error) {
-        console.error("Error al cargar los platos:", error);
-
+        console.error("Error al cargar platos:", error);
         if (estadoLista) {
-            estadoLista.textContent =
-                "No fue posible cargar el menú. Verifica la conexión con el servidor.";
+            estadoLista.textContent = `No fue posible cargar el menú: ${error.message}`;
             estadoLista.hidden = false;
         }
     }
 }
 
-// ==========================================
-// 6. MOSTRAR LOS PLATOS EN EL MENÚ
-// ==========================================
+function cargarOpcionesPlatos() {
+    if (!selectorPlato) return;
+    const opcionInicial = document.createElement("option");
+    opcionInicial.value = "";
+    opcionInicial.textContent = "Selecciona un plato";
+    selectorPlato.replaceChildren(opcionInicial);
 
-
-function renderizar() {
-
-    // Evitar errores si esta página no tiene el listado
-    if (!lista) return;
-
-    lista.innerHTML = "";
-
-    const categoria = filtro ? filtro.value : "";
-
-    const platosFiltrados = platos.filter(plato => {
-        if (!categoria) return true;
-
-        return Array.isArray(plato.categoria) &&
-            plato.categoria.includes(categoria);
+    platos.forEach(plato => {
+        const opcion = document.createElement("option");
+        opcion.value = obtenerId(plato);
+        opcion.dataset.precio = String(plato.precio);
+        opcion.textContent = `${plato.nombre_plato} — ${formatoCOP(plato.precio)}`;
+        selectorPlato.append(opcion);
     });
-
-    if (platosFiltrados.length === 0) {
-        if (estadoLista) {
-            estadoLista.textContent = "No hay platos para mostrar.";
-            estadoLista.hidden = false;
-        }
-        return;
-    }
-
-    if (estadoLista) {
-        estadoLista.hidden = true;
-    }
-
-    platosFiltrados.forEach(plato => {
-
-        const li = document.createElement("li");
-        li.className = "plato-item";
-
-        // IMAGEN DEL PLATO
-        const imagen = document.createElement("img");
-
-        imagen.className = "plato-imagen";
-        imagen.alt = plato.nombre_plato || "Imagen del plato";
-        imagen.loading = "lazy";
-
-        // INFORMACIÓN DEL PLATO
-        const info = document.createElement("div");
-        info.className = "plato-info";
-
-        const nombre = document.createElement("h3");
-        nombre.textContent = plato.nombre_plato;
-
-        const categoriaTexto = document.createElement("p");
-        categoriaTexto.textContent =
-            `Categoría: ${(plato.categoria || []).join(", ")}`;
-
-        const precio = document.createElement("p");
-        precio.textContent = `Precio: ${formatoCOP(plato.precio)}`;
-
-        const disponibilidad = document.createElement("span");
-
-        disponibilidad.className = plato.disponible_hoy
-            ? "badge disponible"
-            : "badge no-disponible";
-
-        disponibilidad.textContent = plato.disponible_hoy
-            ? "Disponible hoy"
-            : "No disponible";
-
-        info.append(
-            nombre,
-            categoriaTexto,
-            precio,
-            disponibilidad
-        );
-
-        // ACCIONES
-        const acciones = document.createElement("div");
-        acciones.className = "plato-acciones";
-
-        const btnDisponibilidad = document.createElement("button");
-        btnDisponibilidad.type = "button";
-
-        btnDisponibilidad.textContent = plato.disponible_hoy
-            ? "Marcar no disponible"
-            : "Marcar disponible";
-
-        btnDisponibilidad.addEventListener("click", () => {
-            cambiarDisponibilidad(plato);
-        });
-
-        const btnEditar = document.createElement("button");
-        btnEditar.type = "button";
-        btnEditar.textContent = "Editar";
-
-        btnEditar.addEventListener("click", () => {
-            const id = obtenerId(plato);
-
-            if (id) {
-                window.location.href =
-                    `nuevo_plato.html?id=${encodeURIComponent(id)}`;
-            }
-        });
-
-        const btnEliminar = document.createElement("button");
-        btnEliminar.type = "button";
-        btnEliminar.textContent = "Eliminar";
-
-        btnEliminar.addEventListener("click", () => {
-            eliminarPlato(plato);
-        });
-
-        acciones.append(
-            btnDisponibilidad,
-            btnEditar,
-            btnEliminar
-        );
-
-        // AGREGAR ELEMENTOS A LA TARJETA
-        li.append(imagen, info, acciones);
-
-        lista.appendChild(li);
-
-        // CARGAR LA IMAGEN DESPUÉS DE AGREGARLA AL DOM
-        if (plato.imagen_url) {
-
-            imagen.addEventListener("error", () => {
-
-                const fallback = document.createElement("div");
-                fallback.className = "plato-imagen-fallback";
-                fallback.textContent = plato.nombre_plato;
-
-                imagen.replaceWith(fallback);
-
-            }, { once: true });
-
-            imagen.src = plato.imagen_url;
-
-        } else {
-
-            const fallback = document.createElement("div");
-            fallback.className = "plato-imagen-fallback";
-            fallback.textContent = plato.nombre_plato;
-
-            imagen.replaceWith(fallback);
-        }
-    });
+    actualizarTotalPedido();
 }
 
+function actualizarTotalPedido() {
+    if (!selectorPlato || !inputCantidad || !totalPedido) return;
+    const seleccion = selectorPlato.selectedOptions[0];
+    const precio = Number(seleccion && seleccion.dataset.precio) || 0;
+    const cantidad = Number(inputCantidad.value) || 0;
+    totalPedido.textContent = formatoCOP(precio * cantidad);
+}
 
-// ==========================================
-// 7. REGISTRAR O ACTUALIZAR UN PLATO
-// ==========================================
+function reiniciarFormulario() {
+    if (!form) return;
+    form.reset();
+    idEnEdicion = null;
+    if (inputImagen) inputImagen.dispatchEvent(new Event("input"));
+    if (tituloForm) tituloForm.textContent = "Registrar un plato";
+    if (btnGuardar) btnGuardar.textContent = "Guardar plato";
+    if (btnCancelar) btnCancelar.hidden = true;
+    if (mensaje) mensaje.hidden = true;
+}
+
+function iniciarEdicion(plato) {
+    if (!form) return;
+    idEnEdicion = obtenerId(plato);
+    inputNombre.value = plato.nombre_plato || "";
+    inputCategoria.value = plato.categoria && plato.categoria[0] || "";
+    inputPrecio.value = plato.precio;
+    inputDisponible.checked = Boolean(plato.disponible_hoy);
+    inputImagen.value = plato.imagen_url || "";
+    inputImagen.dispatchEvent(new Event("input"));
+    if (tituloForm) tituloForm.textContent = "Editar plato";
+    if (btnGuardar) btnGuardar.textContent = "Actualizar plato";
+    if (btnCancelar) btnCancelar.hidden = false;
+    form.scrollIntoView({ behavior: "smooth", block: "start" });
+}
 
 if (form) {
-
-    form.addEventListener("submit", async (event) => {
-
+    form.addEventListener("submit", async event => {
         event.preventDefault();
-
         const datos = {
             nombre_plato: inputNombre.value.trim(),
             categoria: [inputCategoria.value],
             precio: Number(inputPrecio.value),
             disponible_hoy: inputDisponible.checked,
-            imagen_url: inputImagen ? inputImagen.value.trim() : null
+            imagen_url: inputImagen.value.trim()
         };
-
         const esEdicion = idEnEdicion !== null;
-
         const url = esEdicion
-            ? `${API_URL}/Menu_completo/${idEnEdicion}`
+            ? `${API_URL}/Menu_completo/${encodeURIComponent(idEnEdicion)}`
             : `${API_URL}/Nuevo_plato`;
 
-        const metodo = esEdicion ? "PUT" : "POST";
-
         try {
-
             btnGuardar.disabled = true;
-
-            const response = await fetch(url, {
-                method: metodo,
-                headers: {
-                    "Content-Type": "application/json"
-                },
+            await solicitar(url, {
+                method: esEdicion ? "PUT" : "POST",
+                headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(datos)
             });
-
-            if (!response.ok) {
-                throw new Error(await leerError(response));
-            }
-
-            mostrarMensaje(
-                esEdicion
-                    ? "¡Plato actualizado correctamente!"
-                    : "¡Plato registrado correctamente!",
-                "ok"
-            );
-
-            resetearFormulario();
-
-            // Actualizar listado si existe en esta página
-            if (lista) {
-                await cargarPlatos();
-            }
-
+            reiniciarFormulario();
+            mostrarMensaje(mensaje, esEdicion
+                ? "Plato actualizado correctamente."
+                : "Plato registrado correctamente.", "ok");
+            await cargarPlatos();
+            if (panelAdmin) await cargarEstadisticas();
         } catch (error) {
-
-            console.error("Error al guardar el plato:", error);
-            mostrarMensaje(error.message);
-
+            console.error("Error al guardar plato:", error);
+            mostrarMensaje(mensaje, error.message);
         } finally {
             btnGuardar.disabled = false;
         }
     });
 }
 
-// ==========================================
-// 8. INICIAR EDICIÓN DE UN PLATO
-// ==========================================
-
-function iniciarEdicion(plato) {
-
-    if (!form) return;
-
-    idEnEdicion = obtenerId(plato);
-
-    if (!idEnEdicion) {
-        mostrarMensaje("No se encontró el identificador del plato.");
-        return;
-    }
-
-    inputNombre.value = plato.nombre_plato;
-    inputCategoria.value = plato.categoria?.[0] || "";
-    inputPrecio.value = plato.precio;
-    inputDisponible.checked = plato.disponible_hoy;
-
-    if (inputImagen) {
-        inputImagen.value = plato.imagen_url || "";
-        inputImagen.dispatchEvent(new Event("input"));
-    }
-
-    if (tituloForm) {
-        tituloForm.textContent = "Editar plato";
-    }
-
-    if (btnGuardar) {
-        btnGuardar.innerHTML = "Actualizar plato";
-    }
-
-    if (btnCancelar) {
-        btnCancelar.hidden = false;
-    }
-}
-
-// ==========================================
-// 9. CARGAR PLATO PARA EDICIÓN DESDE LA URL
-// ==========================================
-
-async function cargarPlatoParaEditar() {
-
-    if (!form) return;
-
-    const parametros = new URLSearchParams(window.location.search);
-    const id = parametros.get("id");
-
-    if (!id) return;
-
-    try {
-
-        const response = await fetch(
-            `${API_URL}/Menu_completo/${encodeURIComponent(id)}`
-        );
-
-        if (!response.ok) {
-            throw new Error(await leerError(response));
-        }
-
-        const plato = await response.json();
-
-        iniciarEdicion(plato);
-
-    } catch (error) {
-
-        console.error("Error al cargar el plato:", error);
-        mostrarMensaje(error.message);
-    }
-}
-
-// ==========================================
-// 10. REINICIAR FORMULARIO
-// ==========================================
-
-function resetearFormulario() {
-
-    if (!form) return;
-
-    form.reset();
-
-    idEnEdicion = null;
-
-    if (inputImagen) {
-        inputImagen.value = "";
-    }
-
-    if (vistaPrevia) {
-        vistaPrevia.removeAttribute("src");
-    }
-
-    if (vistaPreviaContenedor) {
-        vistaPreviaContenedor.hidden = true;
-    }
-
-    if (tituloForm) {
-        tituloForm.textContent = "Nuevo plato";
-    }
-
-    if (btnGuardar) {
-        btnGuardar.innerHTML = "Guardar plato";
-    }
-
-    if (btnCancelar) {
-        btnCancelar.hidden = true;
-    }
-}
-
-// ==========================================
-// 11. BOTÓN CANCELAR EDICIÓN
-// ==========================================
-
 if (btnCancelar) {
-
-    btnCancelar.addEventListener("click", () => {
-
-        resetearFormulario();
-
-        if (mensaje) {
-            mensaje.hidden = true;
-        }
-
-        // Quitar el parámetro de edición de la dirección
-        window.history.replaceState(
-            {},
-            document.title,
-            window.location.pathname
-        );
-    });
+    btnCancelar.addEventListener("click", reiniciarFormulario);
 }
-
-// ==========================================
-// 12. CAMBIAR DISPONIBILIDAD
-// ==========================================
 
 async function cambiarDisponibilidad(plato) {
-
-    const id = obtenerId(plato);
-
-    if (!id) return;
-
     try {
-
-        const response = await fetch(
-            `${API_URL}/Menu_completo/${id}`,
-            {
-                method: "PUT",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    disponible_hoy: !plato.disponible_hoy
-                })
-            }
-        );
-
-        if (!response.ok) {
-            throw new Error(await leerError(response));
-        }
-
+        await solicitar(`${API_URL}/Menu_completo/${encodeURIComponent(obtenerId(plato))}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ disponible_hoy: !plato.disponible_hoy })
+        });
         await cargarPlatos();
-
+        await cargarEstadisticas();
     } catch (error) {
-
         console.error("Error al cambiar disponibilidad:", error);
         alert(error.message);
     }
 }
 
-// ==========================================
-// 13. ELIMINAR PLATO
-// ==========================================
-
 async function eliminarPlato(plato) {
-
-    const id = obtenerId(plato);
-
-    if (!id) return;
-
-    const confirmar = confirm(
-        `¿Estás seguro de eliminar ${plato.nombre_plato}?`
-    );
-
-    if (!confirmar) return;
-
+    if (!window.confirm(`¿Eliminar ${plato.nombre_plato}?`)) return;
     try {
-
-        const response = await fetch(
-            `${API_URL}/Menu_completo/${id}`,
-            {
-                method: "DELETE"
-            }
-        );
-
-        if (!response.ok) {
-            throw new Error(await leerError(response));
-        }
-
+        await solicitar(`${API_URL}/Menu_completo/${encodeURIComponent(obtenerId(plato))}`, {
+            method: "DELETE"
+        });
         await cargarPlatos();
-
+        await cargarEstadisticas();
     } catch (error) {
-
-        console.error("Error al eliminar el plato:", error);
+        console.error("Error al eliminar plato:", error);
         alert(error.message);
     }
 }
 
-// ==========================================
-// 14. EVENTO DEL FILTRO
-// ==========================================
-
-if (filtro) {
-    filtro.addEventListener("change", renderizar);
+async function cargarEstadisticas() {
+    const estado = document.getElementById("estado-estadisticas");
+    try {
+        const datos = await solicitar(`${API_URL}/estadisticas`);
+        const campos = {
+            "stat-total": datos.total_catalogo,
+            "stat-disponibles": datos.activos_disponibles,
+            "stat-agotados": datos.inactivos_agotados,
+            "stat-pedidos": datos.total_operaciones
+        };
+        Object.entries(campos).forEach(([id, valor]) => {
+            const elemento = document.getElementById(id);
+            if (elemento) elemento.textContent = String(valor);
+        });
+        if (estado) estado.textContent = "";
+    } catch (error) {
+        console.error("Error al cargar estadísticas:", error);
+        if (estado) estado.textContent = `No se pudieron cargar las estadísticas: ${error.message}`;
+    }
 }
 
-// ==========================================
-// 15. INICIALIZACIÓN
-// ==========================================
-
-// Si estamos en menu.html, cargar los platos.
-if (lista) {
-    cargarPlatos();
+async function cargarPedidos() {
+    const listado = document.getElementById("lista-pedidos");
+    const estado = document.getElementById("estado-pedidos");
+    if (!listado) return;
+    try {
+        const pedidos = await solicitar(`${API_URL}/pedidos_mesa`);
+        listado.replaceChildren();
+        pedidos.forEach(pedido => {
+            const plato = platos.find(item => obtenerId(item) === pedido.plato_id);
+            const fila = document.createElement("li");
+            fila.textContent =
+                `Mesa ${pedido.numero_mesa}: ${pedido.cantidad} × ${plato ? plato.nombre_plato : "Plato"} — ${formatoCOP(pedido.total)}`;
+            listado.append(fila);
+        });
+        if (estado) estado.textContent = pedidos.length ? "" : "Aún no hay pedidos.";
+    } catch (error) {
+        console.error("Error al cargar pedidos:", error);
+        if (estado) estado.textContent = `No se pudieron cargar los pedidos: ${error.message}`;
+    }
 }
 
-// Si estamos en nuevo_plato.html, comprobar si
-// se está editando un plato existente.
-if (form) {
-    cargarPlatoParaEditar();
+if (formPedido) {
+    formPedido.addEventListener("submit", async event => {
+        event.preventDefault();
+        const platoId = selectorPlato.value;
+        const plato = platos.find(item => obtenerId(item) === platoId);
+        if (!plato) {
+            mostrarMensaje(mensajePedido, "Selecciona un plato del menú.");
+            return;
+        }
+        const pedido = {
+            plato_id: platoId,
+            numero_mesa: Number(inputMesa.value),
+            cantidad: Number(inputCantidad.value)
+        };
+        try {
+            await solicitar(`${API_URL}/pedidos_mesa`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(pedido)
+            });
+            formPedido.reset();
+            inputCantidad.value = "1";
+            actualizarTotalPedido();
+            mostrarMensaje(mensajePedido, "Pedido registrado correctamente.", "ok");
+            await cargarPedidos();
+            await cargarEstadisticas();
+        } catch (error) {
+            console.error("Error al registrar pedido:", error);
+            mostrarMensaje(mensajePedido, error.message);
+        }
+    });
 }
+
+if (selectorPlato) selectorPlato.addEventListener("change", actualizarTotalPedido);
+if (inputCantidad) inputCantidad.addEventListener("input", actualizarTotalPedido);
+if (filtroCategoria) filtroCategoria.addEventListener("change", renderizar);
+
+async function cargarServiciosAliados() {
+    const estado = document.getElementById("estado-aliado");
+    const listado = document.getElementById("lista-aliados");
+    if (!estado || !listado) return;
+    if (ALLIED_API_URL.includes("REEMPLAZAR-URL")) {
+        estado.textContent =
+            "Configura en app.js la URL Render y el endpoint real que proporcione el grupo 14.";
+        return;
+    }
+    try {
+        const response = await solicitar(ALLIED_API_URL);
+        const servicios = Array.isArray(response)
+            ? response
+            : response.pedidos || response.entregas_domicilio || response.data || [];
+        listado.replaceChildren();
+        servicios.slice(0, 3).forEach(servicio => {
+            const item = document.createElement("li");
+            item.className = "tarjeta-aliado";
+
+            if (servicio.imagen_url) {
+                const imagen = document.createElement("img");
+                imagen.className = "aliado-imagen";
+                imagen.src = new URL(servicio.imagen_url, ALLIED_API_URL).href;
+                imagen.alt = servicio.producto || "Producto de la panadería aliada";
+                imagen.loading = "lazy";
+                imagen.addEventListener("error", () => {
+                    const placeholder = document.createElement("div");
+                    placeholder.className = "aliado-imagen-fallback";
+                    placeholder.textContent = "Imagen no disponible";
+                    imagen.replaceWith(placeholder);
+                }, { once: true });
+                item.append(imagen);
+            } else {
+                const placeholder = document.createElement("div");
+                placeholder.className = "aliado-imagen-fallback";
+                placeholder.textContent = "Imagen no disponible";
+                item.append(placeholder);
+            }
+
+            const detalles = document.createElement("div");
+            detalles.className = "tarjeta-aliado-info";
+            const nombre = document.createElement("h3");
+            nombre.textContent = servicio.producto || "Producto de panadería";
+            detalles.append(nombre);
+            if (servicio.precio !== undefined) {
+                const precio = document.createElement("p");
+                precio.textContent = `Precio: ${formatoCOP(Number(servicio.precio))}`;
+                detalles.append(precio);
+            }
+            if (servicio.entregado !== undefined) {
+                const entregado = servicio.entregado === true ||
+                    servicio.entregado === "true";
+                const estadoPedido = document.createElement("p");
+                estadoPedido.textContent = entregado ? "Entregado" : "Pendiente";
+                detalles.append(estadoPedido);
+            }
+            item.append(detalles);
+            listado.append(item);
+        });
+        estado.textContent = servicios.length
+            ? `Servicios recibidos: ${Math.min(servicios.length, 3)} mostrados.`
+            : "La API aliada no devolvió registros.";
+    } catch (error) {
+        console.error("Error al consultar API aliada:", error);
+        estado.textContent = `No fue posible cargar los servicios del aliado: ${error.message}`;
+    }
+}
+
+async function cargarPlatoParaEditar() {
+    if (!form) return;
+    const id = new URLSearchParams(window.location.search).get("id");
+    if (!id) return;
+    try {
+        const plato = await solicitar(
+            `${API_URL}/Menu_completo/${encodeURIComponent(id)}`
+        );
+        iniciarEdicion(plato);
+    } catch (error) {
+        mostrarMensaje(mensaje, error.message);
+    }
+}
+
+if (btnModoGestion) {
+    btnModoGestion.addEventListener("click", async () => {
+        const clave = window.prompt("Ingresa la clave de acceso administrativo:");
+        if (clave !== ADMIN_PASSWORD) {
+            if (clave !== null) window.alert("Clave incorrecta.");
+            return;
+        }
+        modoGestion = true;
+        if (panelAdmin) panelAdmin.hidden = false;
+        btnModoGestion.hidden = true;
+        if (btnCerrarGestion) btnCerrarGestion.hidden = false;
+        renderizar();
+        await cargarPlatos();
+        await cargarEstadisticas();
+        await cargarPedidos();
+        await cargarPlatoParaEditar();
+    });
+}
+
+if (btnCerrarGestion) {
+    btnCerrarGestion.addEventListener("click", () => {
+        modoGestion = false;
+        if (panelAdmin) panelAdmin.hidden = true;
+        btnCerrarGestion.hidden = true;
+        if (btnModoGestion) btnModoGestion.hidden = false;
+        reiniciarFormulario();
+        renderizar();
+    });
+}
+
+document.querySelectorAll("[data-estado]").forEach(boton => {
+    boton.addEventListener("click", () => {
+        filtroEstado = boton.dataset.estado;
+        document.querySelectorAll("[data-estado]").forEach(opcion => {
+            const activo = opcion === boton;
+            opcion.classList.toggle("filtro-activo", activo);
+            opcion.setAttribute("aria-pressed", String(activo));
+        });
+        renderizar();
+    });
+});
+
+const vistaPrevia = document.getElementById("vista-previa");
+const vistaPreviaContenedor = document.getElementById("vista-previa-contenedor");
+if (inputImagen && vistaPrevia && vistaPreviaContenedor) {
+    inputImagen.addEventListener("input", () => {
+        const url = inputImagen.value.trim();
+        const errorVistaPrevia = document.getElementById("error-vista-previa");
+        if (!url) {
+            vistaPrevia.removeAttribute("src");
+            vistaPreviaContenedor.hidden = true;
+            if (errorVistaPrevia) errorVistaPrevia.hidden = true;
+            return;
+        }
+        vistaPrevia.src = url;
+        vistaPreviaContenedor.hidden = false;
+        if (errorVistaPrevia) errorVistaPrevia.hidden = true;
+    });
+    vistaPrevia.addEventListener("error", () => {
+        const errorVistaPrevia = document.getElementById("error-vista-previa");
+        if (errorVistaPrevia) {
+            errorVistaPrevia.textContent = "No se pudo cargar la imagen. Usa un enlace directo a un archivo de imagen.";
+            errorVistaPrevia.hidden = false;
+        }
+    });
+    vistaPrevia.addEventListener("load", () => {
+        const errorVistaPrevia = document.getElementById("error-vista-previa");
+        if (errorVistaPrevia) errorVistaPrevia.hidden = true;
+    });
+}
+
+if (lista) cargarPlatos();
+cargarServiciosAliados();

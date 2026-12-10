@@ -1,18 +1,17 @@
 from motor.motor_asyncio import AsyncIOMotorClient
-from decouple import config
-import certifi
+import os
+from dotenv import load_dotenv
 
-MONGODB_URL = config("MONGODB_URL", default="mongodb://localhost:27017")
-DATABASE_NAME = config("DATABASE_NAME", default="restaurante_db")
+load_dotenv()
 
-# Si usa Atlas (mongodb+srv), usa certifi para evitar errores SSL en Render
-if "mongodb+srv" in MONGODB_URL:
-    client = AsyncIOMotorClient(MONGODB_URL, tlsCAFile=certifi.where())
-else:
-    client = AsyncIOMotorClient(MONGODB_URL)
+MONGODB_URL = os.getenv("MONGODB_URL", "mongodb://localhost:27017")
+DATABASE_NAME = os.getenv("DATABASE_NAME", "restaurante_db")
+
+client = AsyncIOMotorClient(MONGODB_URL)
 
 database = client[DATABASE_NAME]
 coleccion_platos_menu = database["platos_menu"]
+coleccion_pedidos_mesa = database["pedidos_mesa"]
 
 async def verificar_conexion():
     try:

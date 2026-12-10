@@ -1,54 +1,144 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Restaurante CUCHARA REBELDE - SENA ADSO</title>
-
+    <title>Menú | Cuchara Rebelde</title>
     <link rel="stylesheet" href="css/styless.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 <body>
-
-     <!-- NAVBAR -->
     <header class="nav">
-    <div class="navbar">
-
-        <img class="navbar_logo"
-             src="img/cuchara_rebelde.png"
-             alt="Logo de Cuchara Rebelde">
-
-        <nav class="nav-links">
-            <a href="index.html">Inicio</a>
-            <a href="menu.html" class="activo">Menú</a>
-            <a href="nuevo_plato.html">Nuevo plato</a>
-        </nav>
-
-    </div>
+        <div class="navbar">
+            <a href="index.html" aria-label="Cuchara Rebelde, inicio">
+                <img class="navbar_logo" src="img/cuchara_rebelde.png" alt="Logo de Cuchara Rebelde">
+            </a>
+            <nav class="nav-links" aria-label="Navegación principal">
+                <a href="index.html">Inicio</a>
+                <a href="menu.html" class="activo">Menú</a>
+                <div class="filtros-menu" role="group" aria-label="Filtrar platos">
+                    <button type="button" class="filtro-activo" data-estado="todos" aria-pressed="true">Todos</button>
+                    <button type="button" data-estado="disponibles" aria-pressed="false">Disponibles</button>
+                    <button type="button" data-estado="agotados" aria-pressed="false">No disponibles</button>
+                </div>
+                <div class="form-group filtro-categoria">
+                    <label for="filtro-categoria">Filtrar por categoría</label>
+                    <select id="filtro-categoria">
+                        <option value="">Todas las categorías</option>
+                        <option value="Sopas y Sancochos">Sopas y Sancochos</option>
+                        <option value="Platos Tipicos">Platos típicos</option>
+                        <option value="Entradas y Amasijos">Entradas y amasijos</option>
+                        <option value="Postres y Bebidas">Postres y bebidas</option>
+                    </select>
+                </div>
+                <button id="btn-modo-gestion" class="nav-admin" type="button">Modo Gestión / Admin</button>
+                <button id="btn-cerrar-gestion" class="nav-admin" type="button" hidden>Cerrar Modo Gestión</button>
+            </nav>
+        </div>
     </header>
 
-    <div class="container">
-
-    <section class="card list-card">
-            <h2><i class="fa-solid fa-book-open"></i> Menú completo</h2>
-
-            <div class="form-group">
-                <label for="filtro-categoria">Filtrar por categoría</label>
-                <select id="filtro-categoria">
-                    <option value="">Todas</option>
-                    <option value="Sopas y Sancochos">Sopas y Sancochos</option>
-                    <option value="Platos Tipicos">Platos Típicos</option>
-                    <option value="Entradas y Amasijos">Entradas y Amasijos</option>
-                    <option value="Postres y Bebidas">Postres y Bebidas</option>
-                </select>
-            </div>
-
-            <p id="estado-lista" class="estado-lista">Cargando menú...</p>
+    <main class="container">
+        <section class="card list-card" aria-labelledby="titulo-menu">
+            <h1 id="titulo-menu"><i class="fa-solid fa-book-open"></i> Menú criollo</h1>
+            <p id="estado-lista" class="estado-lista" aria-live="polite">Cargando menú...</p>
             <ul id="lista-platos" class="lista-platos"></ul>
         </section>
+
+        <div id="panel-admin" class="panel-admin" hidden>
+            <section id="dashboard" class="card">
+                <h2>Panel de estadísticas</h2>
+                <p id="estado-estadisticas" class="estado-lista" aria-live="polite"></p>
+                <div class="estadisticas-grid">
+                    <article><span>Platos en catálogo</span><strong id="stat-total">—</strong></article>
+                    <article><span>Disponibles</span><strong id="stat-disponibles">—</strong></article>
+                    <article><span>No disponibles</span><strong id="stat-agotados">—</strong></article>
+                    <article><span>Pedidos registrados</span><strong id="stat-pedidos">—</strong></article>
+                </div>
+            </section>
+
+            <section class="card form-card">
+                <h2 id="titulo-form">Registrar un plato</h2>
+                <form id="form-plato">
+                    <div class="form-group">
+                        <label for="nombre_plato">Nombre del plato</label>
+                        <input type="text" id="nombre_plato" required minlength="2" maxlength="150">
+                    </div>
+                    <div class="form-group">
+                        <label for="categoria">Categoría</label>
+                        <select id="categoria" required>
+                            <option value="">Selecciona una categoría</option>
+                            <option value="Sopas y Sancochos">Sopas y Sancochos</option>
+                            <option value="Platos Tipicos">Platos típicos</option>
+                            <option value="Entradas y Amasijos">Entradas y amasijos</option>
+                            <option value="Postres y Bebidas">Postres y bebidas</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="precio">Precio (COP)</label>
+                        <input type="number" id="precio" required min="1" step="1">
+                    </div>
+                    <div class="form-group">
+                        <label for="imagen_url">URL pública HTTPS de la imagen</label>
+                        <input type="url" id="imagen_url" required placeholder="https://ejemplo.com/plato.jpg">
+                        <div id="vista-previa-contenedor" class="vista-previa-contenedor" hidden>
+                            <p>Vista previa:</p>
+                            <img id="vista-previa" alt="Vista previa del plato">
+                            <p id="error-vista-previa" class="mensaje error" hidden></p>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="disponible_hoy">
+                            <input type="checkbox" id="disponible_hoy" checked>
+                            Disponible hoy
+                        </label>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" id="btn-guardar" class="btn btn-primary">Guardar plato</button>
+                        <button type="button" id="btn-cancelar" class="btn btn-secondary" hidden>Cancelar edición</button>
+                    </div>
+                </form>
+                <p id="mensaje" class="mensaje" hidden aria-live="polite"></p>
+            </section>
+
+            <section class="card">
+                <h2>Registrar pedido de mesa</h2>
+                <form id="form-pedido">
+                    <div class="form-group">
+                        <label for="pedido-plato">Plato del pedido</label>
+                        <select id="pedido-plato" required>
+                            <option value="">Selecciona un plato</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="pedido-mesa">Número de mesa</label>
+                        <input id="pedido-mesa" type="number" min="1" step="1" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="pedido-cantidad">Cantidad</label>
+                        <input id="pedido-cantidad" type="number" min="1" step="1" value="1" required>
+                    </div>
+                    <p class="pedido-total">Total: <strong id="pedido-total">$0</strong></p>
+                    <button class="btn btn-primary" type="submit">Registrar pedido</button>
+                    <p id="mensaje-pedido" class="mensaje" hidden aria-live="polite"></p>
+                </form>
+                <h3>Pedidos recientes</h3>
+                <p id="estado-pedidos" class="estado-lista" aria-live="polite"></p>
+                <ul id="lista-pedidos" class="lista-pedidos"></ul>
+            </section>
         </div>
 
-        <script src="app.js"></script>
-    
+        <section class="card aliados" aria-labelledby="titulo-aliados">
+            <div class="aliados-header">
+                <div>
+                    <h2 id="titulo-aliados">Servicios Aliados</h2>
+                    <p>Panadería Artesanal “Trigo de Oro” — Grupo 14</p>
+                </div>
+                <span class="etiqueta-aliado">Aliado Externo</span>
+            </div>
+            <p id="estado-aliado" class="estado-lista" aria-live="polite">Cargando servicios aliados...</p>
+            <ul id="lista-aliados" class="lista-aliados"></ul>
+        </section>
+    </main>
+    <script src="app.js"></script>
 </body>
 </html>
