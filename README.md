@@ -17,12 +17,23 @@ Proyecto integrador Full-Stack de la ficha 3409609. Caso asignado: Restaurante �
 - Render aliado (Grupo 14): pendiente de solicitar al equipo.
 - Documentación de la API: https://proyecto-fullstack-sara-tatiana-4.onrender.com/docs
 
+## Despliegue
+
+Vercel publica el frontend estático y no actualiza la API. El backend debe desplegarse por separado en Render desde la misma rama del repositorio:
+
+- **Root Directory:** `backend`
+- **Build Command:** `pip install -r requirements.txt`
+- **Start Command:** `uvicorn main:app --host 0.0.0.0 --port $PORT`
+- **Variables de entorno:** `MONGODB_URL` y `DATABASE_NAME`
+
+Después del despliegue, comprueba que `https://proyecto-fullstack-sara-tatiana-4.onrender.com/openapi.json` incluya `/estadisticas` y `/pedidos_mesa`. Esos endpoints son necesarios para las estadísticas y el registro de pedidos de mesa.
+
 ## Ejecución local
 
 1. Instalar Python y las dependencias desde la raíz del proyecto:
 
    ```powershell
-   pip install -r requirements.txt
+   pip install -r backend/requirements.txt
    ```
 
 2. Configurar `MONGODB_URL` y `DATABASE_NAME` como variables de entorno. Para desarrollo local se puede crear `backend/.env`:
